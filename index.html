@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>宇宙人スコープ モック</title>
+<meta name="theme-color" content="#05060a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta property="og:title" content="宇宙人スコープ｜ルクア大阪 体験モック">
+<meta property="og:description" content="スマホを双眼鏡のように構えて、館内に紛れ込んだ宇宙人を探す体験モック。">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful sci-fi field device, but tidy like a shipped app
+   IDEA: the coin-operated binoculars on the atrium railing
+   PICTURE: the binocular view itself, full screen, two soft lenses
+   COLOUR and TYPE: night-black housing, mint alien glow #7ff0cf, signal pink #ff5c8a; Zen Maru Gothic
+   LAYOUT: full-bleed view, status strip on top, control dock at bottom */
+:root{color-scheme:dark;--mint:#7ff0cf;--pink:#ff5c8a;--ink:#f4f1ea;--dim:#a3abbb;--panel:#121624;--line:#262c3e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#05060a;color:var(--ink);font:16px/1.55 "Zen Maru Gothic",system-ui,sans-serif;overflow:hidden}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.top{position:fixed;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 16px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+.brand{font-weight:900;font-size:15px;line-height:1.3}
+.brand small{display:block;font-weight:500;color:var(--dim);font-size:12px}
+.count{font-weight:900;font-size:26px;color:var(--mint);line-height:1;white-space:nowrap}
+.count span{font-size:13px;color:var(--dim);font-weight:500}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:10px 10px max(14px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.seg{display:flex;background:var(--panel);border-radius:999px;padding:4px;border:1px solid var(--line)}
+button,.btn{font:inherit;font-weight:700;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.seg button{border:0;background:none;min-width:48px;padding:0 10px}
+.seg button.on{background:var(--mint);color:#062019}
+button:focus-visible,.btn:focus-within{outline:3px solid var(--pink);outline-offset:2px}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translate(-50%,12px);width:min(92vw,460px);background:rgba(18,22,36,.94);border:1px solid var(--line);border-radius:16px;padding:12px 16px;font-size:15px;opacity:0;transition:.3s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast b{color:var(--mint)}
+.sheet{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));background:radial-gradient(120% 80% at 50% 20%,#1a2340 0%,#07080e 70%);overflow:auto;z-index:5}
+.sheet[hidden]{display:none}
+.card{width:min(100%,440px);display:grid;gap:16px;text-align:center}
+.card h1{font-size:clamp(28px,8vw,40px);line-height:1.1;margin:0;font-weight:900;text-wrap:balance}
+.card p{margin:0;color:var(--dim);font-size:15px}
+.card .main{background:var(--mint);color:#062019;border:0;font-size:17px;min-height:52px}
+.card .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.card .row .btn{position:relative;font-size:14px;padding:0 10px}
+.note{font-size:12px!important;line-height:1.6;text-align:left;background:rgba(255,255,255,.04);border-radius:12px;padding:10px 12px}
+.hero{width:100%;max-width:340px;margin:0 auto;display:block}
+.alien-float{animation:fl 3s ease-in-out infinite;transform-origin:center}
+@keyframes fl{50%{transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){.alien-float{animation:none}.toast{transition:none}}
+</style>
+</head>
+<body>
+<video id="vid" playsinline muted autoplay style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
+<canvas id="cv" aria-label="双眼鏡ビュー"></canvas>
+
+<div class="top">
+  <div class="brand">宇宙人スコープ<small>ルクア大阪 体験モック</small></div>
+  <div class="count" id="count">0<span> / 3 発見</span></div>
+</div>
+
+<div class="dock">
+  <div class="seg" id="seg" role="group" aria-label="倍率">
+    <button data-z="1" class="on">1×</button><button data-z="2.5">2.5×</button><button data-z="5">5×</button>
+  </div>
+  <button id="hint">ヒント</button>
+  <button id="menu">メニュー</button>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<section class="sheet" id="start">
+  <div class="card">
+    <svg class="hero" viewBox="0 0 340 190" aria-hidden="true">
+      <defs>
+        <radialGradient id="lens" cx=".5" cy=".5" r=".5"><stop offset=".6" stop-color="#1d3550"/><stop offset="1" stop-color="#0a1220"/></radialGradient>
+        <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4258"/><stop offset="1" stop-color="#171b28"/></linearGradient>
+      </defs>
+      <ellipse cx="170" cy="178" rx="120" ry="8" fill="#000" opacity=".45"/>
+      <rect x="152" y="40" width="36" height="80" rx="10" fill="#2a3044"/>
+      <rect x="40" y="28" width="118" height="140" rx="40" fill="url(#body)"/>
+      <rect x="182" y="28" width="118" height="140" rx="40" fill="url(#body)"/>
+      <rect x="48" y="32" width="100" height="10" rx="5" fill="#fff" opacity=".12"/>
+      <rect x="190" y="32" width="100" height="10" rx="5" fill="#fff" opacity=".12"/>
+      <circle cx="99" cy="98" r="44" fill="url(#lens)" stroke="#7ff0cf" stroke-opacity=".4" stroke-width="2"/>
+      <circle cx="241" cy="98" r="44" fill="url(#lens)" stroke="#7ff0cf" stroke-opacity=".4" stroke-width="2"/>
+      <g class="alien-float">
+        <circle cx="241" cy="96" r="30" fill="#7ff0cf" opacity=".18"/>
+        <path d="M223 118 C221 98 228 80 241 80 C254 80 261 98 259 118 Q241 122 223 118Z" fill="#7ff0cf"/>
+        <path d="M236 82 Q233 72 228 68 M246 82 Q249 72 254 68" stroke="#7ff0cf" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <circle cx="228" cy="68" r="3" fill="#ff5c8a"/><circle cx="254" cy="68" r="3" fill="#ff5c8a"/>
+        <circle cx="241" cy="98" r="7.5" fill="#fff"/><circle cx="243" cy="98" r="3.8" fill="#1b1d2e"/>
+      </g>
+      <path d="M86 80 a20 20 0 0 1 22 -6" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </svg>
+    <h1>館内のどこかに、<br>宇宙人がいる。</h1>
+    <p>スマホを双眼鏡のように構えて、ぐるっと見回してみよう。ルクアに紛れ込んだ3人の宇宙人を、ズームして中央に捉えると「発見」です。</p>
+    <button class="main" id="live">カメラで探す</button>
+    <button id="sample">サンプルの館内で試す（カメラなし）</button>
+    <div class="row">
+      <label class="btn">館内を撮影して試す<input type="file" accept="image/*" capture="environment" id="cam"></label>
+      <label class="btn">写真を選ぶ（パノラマ推奨）<input type="file" accept="image/*" id="lib"></label>
+    </div>
+    <p class="note">体験検証用のモックです。「カメラで探す」では、カメラと「動作と方向」へのアクセスを許可してください。宇宙人は、起動したときに向いていた方向を基準にあなたの周り360°に隠れています。カメラ映像はスマホの中だけで処理され、保存も送信もされません。</p>
+  </div>
+</section>
+
+<section class="sheet" id="done" hidden>
+  <div class="card">
+    <h1>3人とも<br>発見しました！</h1>
+    <p>宇宙人たちは、ルクアでの調査を続けるそうです。</p>
+    <button class="main" id="again">もう一度探す</button>
+    <button id="back">メニューに戻る</button>
+  </div>
+</section>
+
+<script>
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const video=$('vid');
+const CREW=[
+  {n:'ポポ',c:'#7ff0cf',l:'ここ、光がたくさん集まる場所ですね。母星に報告します。'},
+  {n:'ミル',c:'#b9a6ff',l:'この星のヒトは「服」で気分を変えるらしい。研究中です。'},
+  {n:'ズズ',c:'#ffd166',l:'見つかっちゃった。エスカレーターという乗り物、最高です。'}
+];
+const DEG=Math.PI/180;
+let W=0,H=0,dpr=1,R=0,D=0,mask=null;
+let mode=null; // 'photo' | 'live'
+let world=null,aliensSrc=[],aliens=[],found=0;
+let cx=0,cy=0,z=1,s0=1;
+let scanStart=0,scanDur=0,hintUntil=0,toastTimer=0;
+// live mode
+let stream=null,gyro=false,Rraw=null,Rm=null,h0=null,dragYaw=0,dragPitch=0,f0=0,gyroCheck=0;
+const FONT='"Zen Maru Gothic",system-ui,sans-serif';
+
+function rng(seed){return()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646}}
+function hexA(h,a){const n=parseInt(h.slice(1),16);return`rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
+function clampN(v,a,b){return Math.max(a,Math.min(b,v))}
+
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  R=Math.min(W*0.33,H*0.38,300);D=R*0.45;
+  mask=document.createElement('canvas');mask.width=cv.width;mask.height=cv.height;
+  const m=mask.getContext('2d');m.scale(dpr,dpr);
+  m.fillStyle='#030407';m.fillRect(0,0,W,H);
+  m.globalCompositeOperation='destination-out';
+  for(const s of[-1,1]){const x=W/2+s*D,y=H/2,g=m.createRadialGradient(x,y,R*0.8,x,y,R);
+    g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(1,'rgba(0,0,0,0)');m.fillStyle=g;m.beginPath();m.arc(x,y,R,0,7);m.fill();}
+  m.globalCompositeOperation='source-over';
+  if(world&&mode==='photo')fit();
+}
+function fit(){s0=Math.max(H/world.height,W/world.width);clampView()}
+function clampView(){
+  if(!world)return;
+  const sc=s0*z,hw=W/2/sc,hh=H/2/sc;
+  cx=world.width<2*hw?world.width/2:clampN(cx,hw,world.width-hw);
+  cy=world.height<2*hh?world.height/2:clampN(cy,hh,world.height-hh);
+}
+
+/* ---------- sample atrium ---------- */
+function buildSample(){
+  const c=document.createElement('canvas');c.width=2400;c.height=1200;const g=c.getContext('2d'),r=rng(11);
+  let gr=g.createLinearGradient(0,0,0,1200);gr.addColorStop(0,'#d7e2ea');gr.addColorStop(.3,'#efe6da');gr.addColorStop(1,'#e2d7c7');
+  g.fillStyle=gr;g.fillRect(0,0,2400,1200);
+  const floors=[380,760,1140],pal=['#2d3142','#8c5e58','#3f6c6a','#b08a5a','#5a4e7c','#9c8f7c','#6b7b8c','#a45a52'];
+  for(const fy of floors){
+    let x=-30;
+    while(x<2400){const w=160+r()*170,top=fy-250,col=pal[Math.floor(r()*pal.length)];
+      g.fillStyle=col;g.fillRect(x,top,w-10,250);
+      g.fillStyle='rgba(0,0,0,.3)';g.fillRect(x,top,w-10,36);
+      g.fillStyle='rgba(255,243,220,.92)';g.fillRect(x+14,top+13,(w-10)*(.25+r()*.4),10);
+      const wg=g.createLinearGradient(0,top+46,0,fy);wg.addColorStop(0,'rgba(255,249,234,.96)');wg.addColorStop(1,'rgba(255,226,186,.8)');
+      g.fillStyle=wg;g.fillRect(x+12,top+48,w-34,202);
+      for(let k=0;k<3;k++){const ix=x+30+k*(w-70)/3;g.fillStyle=pal[(k*3+Math.floor(r()*5))%pal.length];
+        g.fillRect(ix,fy-118+r()*14,20,104);g.beginPath();g.arc(ix+10,fy-128,11,0,7);g.fill();}
+      x+=w;}
+    g.fillStyle='#cdc1b0';g.fillRect(0,fy,2400,26);g.fillStyle='rgba(0,0,0,.14)';g.fillRect(0,fy+26,2400,8);
+  }
+  const esc=(x0,y0,x1,y1)=>{g.fillStyle='#8d969e';g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.lineTo(x1+90,y1);g.lineTo(x0+90,y0);g.fill();
+    g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=2;for(let i=1;i<14;i++){const t=i/14,xx=x0+(x1-x0)*t,yy=y0+(y1-y0)*t;g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+90,yy);g.stroke();}
+    g.strokeStyle='#2b2f38';g.lineWidth=8;g.beginPath();g.moveTo(x0,y0-30);g.lineTo(x1,y1-30);g.stroke();g.beginPath();g.moveTo(x0+90,y0-30);g.lineTo(x1+90,y1-30);g.stroke();};
+  esc(860,1140,1240,760);esc(1880,760,1500,380);
+  for(const px of[520,1380,2160]){g.fillStyle='#ece5da';g.fillRect(px,0,74,1200);g.fillStyle='rgba(0,0,0,.08)';g.fillRect(px+52,0,22,1200);}
+  for(const fy of floors){for(let i=0;i<9;i++){const x=r()*2400,h=70+r()*24;g.fillStyle=hexA(pal[Math.floor(r()*pal.length)],.92);
+    g.beginPath();g.roundRect(x-13,fy-h+16,26,h-16,10);g.fill();g.fillStyle='#3b2f2a';g.beginPath();g.arc(x,fy-h+6,11,0,7);g.fill();}}
+  for(const fy of[380,760]){g.fillStyle='rgba(190,225,235,.22)';g.fillRect(0,fy-66,2400,66);g.fillStyle='#98a4ab';g.fillRect(0,fy-70,2400,5);}
+  g.fillStyle='rgba(255,255,255,.07)';
+  for(let i=0;i<6;i++){g.beginPath();g.moveTo(150+i*420,0);g.lineTo(280+i*420,0);g.lineTo(420+i*420,1200);g.lineTo(250+i*420,1200);g.fill();}
+  return{c,spots:[{x:300,y:380,h:52},{x:1760,y:1140,h:52},{x:2290,y:760,h:52}]};
+}
+const SAMPLE=buildSample();
+
+/* ---------- alien (x = centre, fy = foot line, h = height) ---------- */
+function drawAlien(g,a,t,x,fy,h){
+  const bob=Math.sin(t*3+a.ph)*h*.05,y=fy-h*.14+bob;
+  g.fillStyle='rgba(0,0,0,.22)';g.beginPath();g.ellipse(x,fy,h*.3,h*.06,0,0,7);g.fill();
+  const gl=g.createRadialGradient(x,y-h*.45,h*.05,x,y-h*.45,h*.85);gl.addColorStop(0,hexA(a.c,.4));gl.addColorStop(1,hexA(a.c,0));
+  g.fillStyle=gl;g.beginPath();g.arc(x,y-h*.45,h*.85,0,7);g.fill();
+  g.strokeStyle=a.c;g.lineWidth=h*.04;g.lineCap='round';
+  for(const s of[-1,1]){const tx=x+s*h*(.28+Math.sin(t*2+s)*.03),ty=y-h*1.02;
+    g.beginPath();g.moveTo(x+s*h*.1,y-h*.76);g.quadraticCurveTo(x+s*h*.14,y-h*.96,tx,ty);g.stroke();
+    g.fillStyle='#ff5c8a';g.beginPath();g.arc(tx,ty,h*.055,0,7);g.fill();}
+  g.lineWidth=h*.065;
+  g.beginPath();g.moveTo(x-h*.27,y-h*.32);g.lineTo(x-h*.4,y-h*.18);g.stroke();
+  const wa=a.found?-1.1+Math.sin(t*12)*.5:.6;
+  g.beginPath();g.moveTo(x+h*.27,y-h*.32);g.lineTo(x+h*.27+Math.cos(wa)*h*.18,y-h*.32+Math.sin(wa)*h*.18);g.stroke();
+  g.fillStyle=a.c;g.beginPath();g.moveTo(x-h*.3,y);
+  g.bezierCurveTo(x-h*.34,y-h*.5,x-h*.24,y-h*.82,x,y-h*.82);g.bezierCurveTo(x+h*.24,y-h*.82,x+h*.34,y-h*.5,x+h*.3,y);
+  g.quadraticCurveTo(x,y+h*.06,x-h*.3,y);g.fill();
+  g.fillStyle='rgba(255,255,255,.35)';g.beginPath();g.ellipse(x-h*.12,y-h*.62,h*.06,h*.1,-.5,0,7);g.fill();
+  const bl=Math.sin(t*1.3+a.ph*5)>.97?.12:1;
+  g.fillStyle='#fff';g.beginPath();g.ellipse(x,y-h*.5,h*.15,h*.15*bl,0,0,7);g.fill();
+  const lx=Math.sin(t*.7+a.ph)*h*.05;
+  g.fillStyle='#1b1d2e';g.beginPath();g.ellipse(x+lx,y-h*.5,h*.075,h*.075*bl,0,0,7);g.fill();
+  g.strokeStyle='#1b1d2e';g.lineWidth=h*.025;g.beginPath();
+  if(a.found)g.arc(x,y-h*.28,h*.06,0,Math.PI);else{g.moveTo(x-h*.04,y-h*.25);g.lineTo(x+h*.04,y-h*.25);}g.stroke();
+  if(a.p>0&&!a.found){g.strokeStyle='#ff5c8a';g.lineWidth=h*.05;g.beginPath();g.arc(x,y-h*.45,h*.7,-Math.PI/2,-Math.PI/2+a.p*Math.PI*2);g.stroke();}
+  if(a.found){const fs=h*.2;g.font=`700 ${fs}px ${FONT}`;const tw=g.measureText(a.n).width+fs*1.2;
+    g.fillStyle='rgba(18,22,36,.88)';g.beginPath();g.roundRect(x-tw/2,y-h*1.4,tw,fs*1.6,fs*.8);g.fill();
+    g.fillStyle=a.c;g.textAlign='center';g.textBaseline='middle';g.fillText(a.n,x,y-h*1.4+fs*.8);}
+}
+
+/* ---------- orientation maths ---------- */
+// rotation matrix (device -> earth) from deviceorientation alpha/beta/gamma, stored as columns c1|c2|c3
+function rotM(aD,bD,gD){
+  const a=aD*DEG,b=bD*DEG,g=gD*DEG,cA=Math.cos(a),sA=Math.sin(a),cB=Math.cos(b),sB=Math.sin(b),cG=Math.cos(g),sG=Math.sin(g);
+  return[cA*cG-sA*sB*sG,sA*cG+cA*sB*sG,-cB*sG, -sA*cB,cA*cB,sB, cA*sG+sA*sB*cG,sA*sG-cA*sB*cG,cB*cG];
+}
+function screenAngle(){
+  const o=screen.orientation&&typeof screen.orientation.angle==='number'?screen.orientation.angle:(typeof window.orientation==='number'?window.orientation:0);
+  return o*DEG;
+}
+addEventListener('deviceorientation',e=>{
+  if(e.alpha==null||e.beta==null)return;
+  if(!gyro){gyro=true;Rm=null;h0=null;}
+  Rraw=rotM(e.alpha,e.beta,e.gamma||0);
+});
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(mode==='photo'&&world)drawPhoto(now,dt);
+  else if(mode==='live')drawLive(now,dt);
+  requestAnimationFrame(frame);
+}
+
+function drawPhoto(now,dt){
+  const t=now/1000,sc=s0*z,scanning=now<scanStart+scanDur;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  ctx.save();ctx.translate(W/2,H/2);ctx.scale(sc,sc);ctx.translate(-cx,-cy);
+  ctx.drawImage(world,0,0);
+  if(!scanning)for(const a of aliens){a.cx=a.x+Math.sin(t*a.sp+a.ph)*a.amp;drawAlien(ctx,a,t,a.cx,a.y,a.h);}
+  ctx.restore();
+  const targets=scanning?[]:aliens.map(a=>{const sx=(a.cx-cx)*sc+W/2,sy=(a.y-a.h*.45-cy)*sc+H/2;
+    return{a,sx,sy,dir:Math.atan2(sy-H/2,sx-W/2),dist:Math.hypot(sx-W/2,sy-H/2)}});
+  overlay(now,dt,scanning,targets);
+}
+
+function drawLive(now,dt){
+  const t=now/1000;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  let cover=1;
+  if(video.readyState>=2&&video.videoWidth){
+    const vw=video.videoWidth,vh=video.videoHeight;cover=Math.max(W/vw,H/vh);const s=cover*z;
+    ctx.drawImage(video,W/2-vw*s/2,H/2-vh*s/2,vw*s,vh*s);
+    f0=(Math.max(vw,vh)/2)/Math.tan(33*DEG)*cover;
+  }
+  if(!f0)f0=H*.8;
+  const F=f0*z;
+  if(!gyro)Rraw=rotM(-dragYaw,90+dragPitch,0);
+  if(Rraw){if(!Rm)Rm=Rraw.slice();else for(let i=0;i<9;i++)Rm[i]+=(Rraw[i]-Rm[i])*.35;}
+  if(Rm&&h0==null){h0=Math.atan2(-Rm[6],-Rm[7]);scanStart=now;}
+  const scanning=!Rm||now<scanStart+scanDur;
+  const targets=[];
+  if(!scanning){
+    const sa=screenAngle(),cs=Math.cos(sa),sn=Math.sin(sa);
+    for(const a of aliens){
+      const hd=h0+(a.th+Math.sin(t*a.sp+a.ph)*a.amp)*DEG,p=a.pt*DEG;
+      const d=[Math.sin(hd)*Math.cos(p),Math.cos(hd)*Math.cos(p),Math.sin(p)];
+      const vx=Rm[0]*d[0]+Rm[1]*d[1]+Rm[2]*d[2],vy=Rm[3]*d[0]+Rm[4]*d[1]+Rm[5]*d[2],vz=Rm[6]*d[0]+Rm[7]*d[1]+Rm[8]*d[2];
+      const rx=vx*cs-vy*sn,ry=vx*sn+vy*cs;
+      const dir=Math.atan2(-ry,rx),angOff=Math.acos(clampN(-vz,-1,1));
+      if(vz<-.1){
+        const sx=W/2+F*rx/-vz,sy=H/2-F*ry/-vz,h=F*Math.tan(a.ang*DEG);
+        if(sx>-h&&sx<W+h&&sy>-h&&sy<H+h)drawAlien(ctx,a,t,sx,sy+h*.45,h);
+        targets.push({a,sx,sy,dir,dist:Math.hypot(sx-W/2,sy-H/2),ang:angOff});
+      }else targets.push({a,sx:-1e5,sy:-1e5,dir,dist:1e9,ang:angOff});
+    }
+  }
+  overlay(now,dt,scanning,targets);
+}
+
+function overlay(now,dt,scanning,targets){
+  ctx.fillStyle='rgba(10,30,50,.08)';ctx.fillRect(0,0,W,H);
+  if(scanning){
+    const k=Rm||mode==='photo'?clampN((now-scanStart)/scanDur,0,1):(now/1500)%1,sy=H*k;
+    ctx.strokeStyle='rgba(127,240,207,.28)';ctx.lineWidth=1;ctx.beginPath();
+    for(let x=0;x<W;x+=36){ctx.moveTo(x,0);ctx.lineTo(x,sy);}
+    for(let y=0;y<sy;y+=36){ctx.moveTo(0,y);ctx.lineTo(W,y);}ctx.stroke();
+    const sg=ctx.createLinearGradient(0,sy-60,0,sy);sg.addColorStop(0,'rgba(127,240,207,0)');sg.addColorStop(1,'rgba(127,240,207,.45)');
+    ctx.fillStyle=sg;ctx.fillRect(0,sy-60,W,60);
+  }
+  ctx.drawImage(mask,0,0,W,H);
+  ctx.strokeStyle='rgba(127,240,207,.7)';ctx.lineWidth=1.5;const c=10,gp=6;ctx.beginPath();
+  ctx.moveTo(W/2-c-gp,H/2);ctx.lineTo(W/2-gp,H/2);ctx.moveTo(W/2+gp,H/2);ctx.lineTo(W/2+c+gp,H/2);
+  ctx.moveTo(W/2,H/2-c-gp);ctx.lineTo(W/2,H/2-gp);ctx.moveTo(W/2,H/2+gp);ctx.lineTo(W/2,H/2+c+gp);ctx.stroke();
+  ctx.fillStyle='rgba(244,241,234,.6)';ctx.font=`500 12px ${FONT}`;ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  ctx.fillText(scanning?'空間をスキャン中…':`×${z.toFixed(1)}`,W/2,H/2+R*.72);
+  if(scanning)return;
+  let near=null;
+  for(const tg of targets){
+    const a=tg.a;
+    if(!a.found&&(!near||(tg.ang!=null?tg.ang<near.ang:tg.dist<near.dist)))near=tg;
+    if(a.found)continue;
+    if(z>=2.4&&tg.dist<R*.42){a.p+=dt/.9;if(a.p>=1){a.p=1;a.found=true;onFound(a);}}
+    else a.p=Math.max(0,a.p-dt*1.5);
+  }
+  if(near&&now<hintUntil&&near.dist>R*.3){
+    const an=near.dir,hx=W/2+Math.cos(an)*R*.62,hy=H/2+Math.sin(an)*R*.62,pulse=1+Math.sin(now/120)*.12;
+    ctx.save();ctx.translate(hx,hy);ctx.rotate(an);ctx.scale(pulse,pulse);ctx.fillStyle='#ff5c8a';
+    ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-8,-11);ctx.lineTo(-3,0);ctx.lineTo(-8,11);ctx.closePath();ctx.fill();ctx.restore();
+  }
+}
+
+/* ---------- state ---------- */
+function resetCommon(){found=0;z=1;setSeg();$('start').hidden=true;$('done').hidden=true;hintUntil=0;}
+function startWorld(c,spots,dur){
+  stopCamera();mode='photo';
+  world=c;aliensSrc=spots;
+  aliens=spots.map((o,i)=>({...CREW[i],x:o.x,y:o.y,h:o.h,cx:o.x,sp:.25+Math.random()*.2,ph:Math.random()*6,amp:o.h*1.1,found:false,p:0}));
+  resetCommon();updateCount();fit();cx=world.width/2;cy=world.height/2;clampView();
+  scanStart=performance.now();scanDur=dur;
+  toast('空間をスキャンしています。宇宙人の気配を探知中…',dur);
+  setTimeout(()=>toast('ドラッグで見回し、<b>2.5×以上</b>で中央に捉えると発見です。',3600),dur+100);
+}
+function liveSpots(){
+  const base=[30,-105,160],r=()=>(Math.random()-.5);
+  return base.map(b=>({th:b+r()*40,pt:-4-Math.random()*12}));
+}
+function startLive(){
+  mode='live';world=null;
+  aliens=liveSpots().map((o,i)=>({...CREW[i],th:o.th,pt:o.pt,ang:2.4,sp:.2+Math.random()*.2,ph:Math.random()*6,amp:4,found:false,p:0}));
+  resetCommon();updateCount();
+  Rm=null;h0=null;dragYaw=0;dragPitch=0;scanDur=2400;scanStart=performance.now();
+  toast('スマホを構えて、ゆっくり周りを見回してください。空間をスキャン中…',scanDur);
+  setTimeout(()=>toast(gyro?'宇宙人は<b>あなたの周り360°</b>のどこかに。2.5×以上で中央に捉えると発見です。':'ジャイロが使えないため、<b>ドラッグ</b>で見回してください。',4200),scanDur+150);
+}
+function stopCamera(){if(stream){for(const tr of stream.getTracks())tr.stop();stream=null;video.srcObject=null;}}
+function onFound(a){
+  found++;updateCount();
+  toast(`<b>${a.n}</b>を発見！「${a.l}」`,4200);
+  if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}
+  if(found===aliens.length)setTimeout(()=>{$('done').hidden=false},2600);
+}
+function updateCount(){$('count').innerHTML=`${found}<span> / ${aliens.length||3} 発見</span>`}
+function toast(html,ms){const el=$('toast');el.innerHTML=html;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),ms)}
+function setSeg(){for(const b of $('seg').querySelectorAll('button'))b.classList.toggle('on',Math.abs(+b.dataset.z-z)<.6)}
+function setZoom(v,blur){
+  z=clampN(v,1,6);clampView();setSeg();
+  if(blur){cv.style.transition='none';cv.style.filter='blur(7px)';void cv.offsetWidth;cv.style.transition='filter .55s ease-out';cv.style.filter='blur(0px)';}
+}
+
+function loadPhoto(file){
+  if(!file)return;
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{
+    const k=Math.min(1,2400/img.naturalWidth,1600/img.naturalHeight),c=document.createElement('canvas');
+    c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+    const h=c.height*.065;
+    const spots=[0,1,2].map(i=>({x:c.width*(.12+.76*((i+.15+Math.random()*.7)/3)),y:c.height*(.55+Math.random()*.33),h}));
+    startWorld(c,spots,2200);
+  };
+  img.onerror=()=>toast('画像を読み込めませんでした。別の写真で試してください。',3000);
+  img.src=url;
+}
+
+function requestLive(){
+  const md=navigator.mediaDevices;
+  if(!md||!md.getUserMedia){toast('このブラウザではカメラを使えません。https のURLで、Safari か Chrome から開いてください。',5000);return;}
+  const DOE=window.DeviceOrientationEvent;
+  const pO=DOE&&typeof DOE.requestPermission==='function'?DOE.requestPermission().catch(()=>'denied'):Promise.resolve('granted');
+  const pC=md.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  Promise.allSettled([pO,pC]).then(([o,c])=>{
+    if(c.status!=='fulfilled'){toast('カメラを起動できませんでした。カメラへのアクセスを許可しているか確認してください。',5000);return;}
+    stopCamera();stream=c.value;video.srcObject=stream;
+    const pl=video.play();if(pl&&pl.catch)pl.catch(()=>{});
+    startLive();
+  });
+}
+
+/* ---------- input ---------- */
+const pts=new Map();let pinch0=0,z0=1;
+cv.addEventListener('pointerdown',e=>{
+  try{cv.setPointerCapture(e.pointerId)}catch(err){}
+  pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===2){const[a,b]=[...pts.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y)||1;z0=z;}
+});
+cv.addEventListener('pointermove',e=>{
+  const p=pts.get(e.pointerId);if(!p||!mode)return;
+  if(pts.size===1){
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(mode==='photo'&&world){const sc=s0*z;cx-=dx/sc;cy-=dy/sc;clampView();}
+    else if(mode==='live'&&!gyro){const F=(f0||H*.8)*z;dragYaw-=dx/F/DEG;dragPitch=clampN(dragPitch+dy/F/DEG,-60,60);}
+  }
+  p.x=e.clientX;p.y=e.clientY;
+  if(pts.size===2){const[a,b]=[...pts.values()];setZoom(z0*Math.hypot(a.x-b.x,a.y-b.y)/pinch0,false);}
+});
+const up=e=>pts.delete(e.pointerId);
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(z*(e.deltaY<0?1.12:.89),false)},{passive:false});
+$('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setZoom(+b.dataset.z,true)});
+$('hint').addEventListener('click',()=>{hintUntil=performance.now()+3500;if(found<aliens.length)toast('ピンクの矢印の方向に、まだ見つけていない宇宙人がいます。',3000)});
+$('menu').addEventListener('click',()=>{stopCamera();mode=null;$('start').hidden=false});
+$('back').addEventListener('click',()=>{stopCamera();mode=null;$('done').hidden=true;$('start').hidden=false});
+$('again').addEventListener('click',()=>{
+  if(mode==='live'){startLive();return;}
+  const spots=world===SAMPLE.c?SAMPLE.spots.map(s=>({...s,x:clampN(s.x+(Math.random()-.5)*500,80,2320)})):aliensSrc.map(s=>({...s,x:clampN(s.x+(Math.random()-.5)*world.width*.3,s.h,world.width-s.h)}));
+  startWorld(world,spots,900);
+});
+$('live').addEventListener('click',requestLive);
+$('sample').addEventListener('click',()=>startWorld(SAMPLE.c,SAMPLE.spots,1400));
+$('cam').addEventListener('change',e=>{loadPhoto(e.target.files[0]);e.target.value=''});
+$('lib').addEventListener('change',e=>{loadPhoto(e.target.files[0]);e.target.value=''});
+addEventListener('resize',resize);
+if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener('change',resize);
+resize();updateCount();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
